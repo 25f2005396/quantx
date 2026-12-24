@@ -16,7 +16,7 @@ def client(panel, tmp_path, monkeypatch):
         d.paper = PaperDesk(panel, sc, tmp_path / f"{slug}.db")
         desks[slug] = d
     monkeypatch.setattr(api, "_desks", desks)
-    return TestClient(api.app)   # no lifespan, so real data is never opened
+    return TestClient(api.app, base_url="http://localhost", client=("127.0.0.1", 5000))   # no lifespan, so real data is never opened
 
 
 def test_each_universe_has_its_own_account(client):

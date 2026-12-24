@@ -62,3 +62,31 @@ The audit gave the NIFTY 200 basket's 250-session return as +0.3%. That calculat
 - Both accounts rebuild exactly from their records.
 
 `rebuild.py`, `backtest_check.py` and `ledger_check.py` now check the corrected code. The other scripts describe the project before the corrections; the originals of all of them are in the backup.
+
+# Later correction: index closes, 24 December 2026
+
+**Why.** The price vendor had left out some index closes, and `load` repeated the previous day's value without saying so. NSE's figures for 23 December did not agree with the stored close for the 22nd, which exposed it. Share prices had always been checked against NSE; index closes had not.
+
+**What was wrong.** All 12,345 stored closes (five indices, 2,469 sessions) were compared with NSE's daily index files:
+
+| Index | Missing | Wrong | Largest error among the wrong ones |
+|---|---|---|---|
+| NIFTY 50 | 5 | 0 | |
+| NIFTY 200 | 5 | 1 | 0.01% |
+| Bank Nifty | 4 | 1 | 0.13% |
+| NIFTY IT | 4 | 1 | 0.06% |
+| India VIX | 20 | 3 | 4.4% |
+
+**Correction.** `fetch` now fills and corrects index closes from NSE and logs each one in `corrections.json`. A gap that NSE cannot fill is logged as carried forward. Filled days have a close only; open, high and low stay blank.
+
+**Effect, on the same sessions as before.** Every number in the two research files was compared. Only the price-index rows changed:
+
+| Price index, out of sample | CAGR | Sharpe |
+|---|---|---|
+| NIFTY 200 | 11.62% → 11.54% | 0.453 → 0.447 |
+| NIFTY 50 | 9.95% → 9.88% | 0.353 → 0.348 |
+
+- No strategy result, verdict, benchmark basket or market-phase label changed.
+- Both paper accounts were replayed from the start in a separate copy: same equity every day, no trades, and the same decisions in the same order. Some notes written on 22 December (36 of 11,187 log entries for the NIFTY 200, 9 of 2,685 for the NIFTY 50) would quote a slightly different index trend or volatility. The accounts were therefore left as they are, and their logs were not rewritten.
+
+The earlier data, research files and accounts are in `data/backup-2026-12-24-before-index-fix`.

@@ -5,17 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QuantX</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 12 6 7l3 3 5-7' fill='none' stroke='%23338ced' stroke-width='2'/></svg>">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-<header>
-  <a class="brand" href="#market">QuantX</a>
-  <nav id="nav" aria-label="Sections"></nav>
-  <select id="uni" aria-label="Universe"><option value="nifty200">NIFTY 200</option><option value="nifty50">NIFTY 50</option></select>
-  <div id="status" role="status"></div>
-</header>
-<main id="main" tabindex="-1"></main>
+<aside id="side">
+  <a class="brand" href="#today">QuantX</a>
+  <nav id="nav" aria-label="Pages"></nav>
+  <p id="status" role="status"></p>
+</aside>
+<div id="shade" hidden></div>
+<div class="page">
+  <div id="bar">
+    <button class="b" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
+    <label id="pick" hidden>Stock list <select id="uni"><option value="nifty200">NIFTY 200</option><option value="nifty50">NIFTY 50</option></select></label>
+  </div>
+  <main id="main" tabindex="-1"></main>
+</div>
 <div id="tip" hidden></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

@@ -88,6 +88,25 @@ def cash_returns(dates: pd.DatetimeIndex) -> pd.Series:
     return pd.Series(known * days / 365, dates)
 
 
+def correct_indices(files: dict, sessions: pd.DatetimeIndex) -> dict:
+    """Bring each index's closes into line with NSE's daily index files; returns the log and updates `files`."""
+    official, log = nse_archive.index_closes(sessions.difference(nse_archive.closed())), {}
+    for symbol in INDICES:
+        if "error" in files.get(symbol, {"error": 1}):
+            continue
+        path = DATA / f"{symbol.strip('^')}.csv"
+        df, fixed = nse_archive.reconcile_index(pd.read_csv(path, index_col=0, parse_dates=True), official[symbol])
+        # load() carries the last close over a session nobody has a value for; that is recorded, not silent.
+        lost = sessions.difference(df.index)
+        lost = lost[lost > df.index[0]].difference(nse_archive.closed())
+        fixed += [{"date": str(d.date()), "fix": "index close unavailable, previous one carried forward"} for d in lost]
+        if fixed:
+            log[symbol] = fixed
+            df.to_csv(path)
+            files[symbol] = _entry(path, df)
+    return log
+
+
 def fetch(years: int = 10, workers: int = 4) -> dict:
     DATA.mkdir(exist_ok=True)
     everyone = sorted(set().union(*(u.everyone() for u in universe.UNIVERSES.values())))
@@ -142,9 +161,10 @@ def fetch(years: int = 10, workers: int = 4) -> dict:
                 fixes[symbol] = log
                 df.to_csv(path)
                 files[symbol] = _entry(path, df)
+    fixes |= correct_indices(files, sessions[sessions >= universe.START])
     (DATA / "corrections.json").write_text(json.dumps(fixes, indent=1))
     manifest = {"fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "source": "Yahoo Finance chart API (unofficial, delayed), corrected against NSE bhavcopy files; NSE for membership and delisted stocks; OECD for the 3-month rate",
+                "source": "Yahoo Finance chart API (unofficial, delayed), corrected against NSE bhavcopy and index files; NSE for membership and delisted stocks; OECD for the 3-month rate",
                 "corrections": sum(map(len, fixes.values())), "files": files}
     (DATA / "manifest.json").write_text(json.dumps(manifest, indent=1))
     return manifest

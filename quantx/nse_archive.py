@@ -72,6 +72,58 @@ def fetch(sessions: pd.DatetimeIndex, workers: int = 4) -> None:
         raise RuntimeError(f"{failed} NSE sessions could not be downloaded; run fetch again to resume")
 
 
+INDEX_FILE = DATA / "nse_index_closes.csv"
+INDEX_NAMES = {"^NSEI": "Nifty 50", "^CNX200": "Nifty 200", "^NSEBANK": "Nifty Bank", "^CNXIT": "Nifty IT", "^INDIAVIX": "India VIX"}
+
+
+def index_day(text: str) -> dict:
+    """Official closes of our indices from one day's file: vendor symbol -> close."""
+    rows = {x["Index Name"].strip().lower(): x["Closing Index Value"] for x in csv.DictReader(io.StringIO(text))}
+    return {k: float(rows[n.lower()]) for k, n in INDEX_NAMES.items() if rows.get(n.lower(), "-").strip() not in ("", "-")}
+
+
+def index_closes(sessions: pd.DatetimeIndex, workers: int = 4) -> pd.DataFrame:
+    """Date x index official closes. Downloaded once per session and kept; an interrupted run resumes."""
+    have = pd.read_csv(INDEX_FILE, index_col=0, parse_dates=True) if INDEX_FILE.exists() else pd.DataFrame(columns=list(INDEX_NAMES), dtype=float)
+    todo = [d for d in sessions if d not in have.index]
+    with httpx.Client(headers={"User-Agent": "Mozilla/5.0"}, timeout=30) as http, ThreadPoolExecutor(workers) as pool:
+        def one(day):
+            for attempt in range(4):
+                try:
+                    r = http.get(f"{BASE}indices/ind_close_all_{day:%d%m%Y}.csv")
+                    if r.status_code == 200:
+                        return index_day(r.content.decode("utf-8-sig", "replace"))
+                    if r.status_code == 404:
+                        return {}
+                except httpx.TransportError:
+                    pass
+                time.sleep(2 ** attempt)
+            return None
+        for i in range(0, len(todo), 200):
+            batch = todo[i:i + 200]
+            got = {d: x for d, x in zip(batch, pool.map(one, batch)) if x}      # a missing file is asked for again next time
+            if got:
+                have = pd.concat([have, pd.DataFrame.from_dict(got, orient="index").reindex(columns=list(INDEX_NAMES))]).sort_index()
+                tmp = INDEX_FILE.with_suffix(".tmp")
+                have.rename_axis("date").to_csv(tmp)
+                tmp.replace(INDEX_FILE)
+            print(f"  NSE index files: {min(i + 200, len(todo))}/{len(todo)} sessions", flush=True)
+    return have.reindex(sessions)
+
+
+def reconcile_index(bars: pd.DataFrame, official: pd.Series) -> tuple[pd.DataFrame, list[dict]]:
+    """Fill index closes the vendor left out and correct those that differ from NSE's by more than rounding.
+    A filled day has a close only, so its open, high and low are left blank rather than invented."""
+    official = official.dropna()
+    old = bars["close"].reindex(official.index)
+    gap = (old - official).abs()
+    wrong = official.index[old.isna() | ((gap > 0.011) & (gap / official > 1e-4))]
+    out = bars.reindex(bars.index.union(wrong).rename("date"))
+    out.loc[wrong, "close"] = official[wrong]
+    out.loc[wrong, "adj"] = official[wrong]
+    return out, [{"date": str(d.date()), "fix": "index close missing" if pd.isna(old[d]) else "index close wrong", "vendor": None if pd.isna(old[d]) else float(old[d]), "official": float(official[d])} for d in wrong]
+
+
 def _read(path) -> pd.DataFrame:
     return pd.read_csv(path, keep_default_na=False, na_values=[""]).assign(date=pd.Timestamp(path.name[:10]))
 

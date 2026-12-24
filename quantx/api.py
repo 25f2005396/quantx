@@ -1,10 +1,12 @@
-"""HTTP API and static dashboard. Local, single user: the CLI binds to 127.0.0.1 only."""
+"""HTTP API and static dashboard for one owner. `access` decides which devices may use it."""
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from contextlib import asynccontextmanager
 from functools import lru_cache
-from threading import Lock
+from threading import Lock, Thread
 from typing import Annotated, Literal
 
 import numpy as np
@@ -13,8 +15,9 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import BUILD, DATA, ROOT, data, engine, market, options, universe
+from . import BUILD, DATA, ROOT, access, data, engine, market, options, universe
 from .agents import decide
+from .intel import report as daily
 from .paper import CalendarMismatch, PaperDesk, clean
 from .risk import CASH
 from .scanner import MIN_T, SETUPS, Scanner
@@ -51,6 +54,14 @@ async def lifespan(_):
 
 
 app = FastAPI(title="QuantX", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def every_request(request: Request, call_next):
+    """Check who is asking. Browsers must also ask before reusing a page, or an upgrade would not show."""
+    r = await access.gate(request, call_next)
+    r.headers["Cache-Control"] = "no-cache"
+    return r
 
 
 @app.exception_handler(FileNotFoundError)
@@ -208,6 +219,100 @@ def book(seed: int = 1, events: int = 4000):
 @lru_cache(maxsize=1)
 def execution():
     return clean(engine.execution_study())
+
+
+_building = Lock()
+
+
+@app.get("/api/report")
+def get_report():
+    r = daily.latest()
+    if r is None:
+        raise HTTPException(503, "No daily report yet. Run: python -m quantx report")
+    return r
+
+
+@app.post("/api/report", dependencies=[Depends(same_origin)])
+def make_report():
+    """Rebuild from the sources, reusing recent downloads. One at a time, so the sources see one visitor."""
+    if not _building.acquire(blocking=False):
+        raise HTTPException(409, "A report is already being built.")
+    try:
+        r = daily.build(say=lambda _: None)
+        daily.save(r)
+        return {"generated_at": r["generated_at"], "errors": r["errors"]}
+    finally:
+        _building.release()
+
+
+class Phone(BaseModel):
+    on: bool
+    password: str | None = Field(None, min_length=access.MIN_LENGTH, max_length=200)
+
+
+@app.get("/api/phone")
+def get_phone(request: Request):
+    return access.state(request)
+
+
+@app.post("/api/phone", dependencies=[Depends(same_origin)])
+def set_phone(b: Phone, request: Request):
+    if not access.is_owner(request):
+        raise HTTPException(403, "Only the computer running QuantX can change this.")
+    if b.password:
+        access.set_password(b.password)
+    if not b.on:
+        access.turn_off()
+    elif not access.state(request)["password_set"]:
+        raise HTTPException(422, "Choose a password first.")
+    else:
+        try:
+            access.turn_on(app, request.url.port or 80)
+        except RuntimeError as e:
+            raise HTTPException(503, str(e))
+    return access.state(request)
+
+
+UPDATE = [("Downloading prices", "fetch"), ("Testing the strategies again", "research"), ("Writing today's report", "report")]
+_update = {"running": False, "step": "", "at": 0, "steps": len(UPDATE), "error": ""}
+
+
+def _run(command: str) -> None:
+    """One step in its own process, so a heavy download or test cannot slow or crash the dashboard."""
+    r = subprocess.run([sys.executable, "-m", "quantx", command], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode:
+        raise RuntimeError((r.stderr.strip().splitlines() or [f"{command} failed"])[-1][:300])
+
+
+def _update_all() -> None:
+    try:
+        for i, (text, command) in enumerate(UPDATE, 1):
+            _update.update(step=text, at=i)
+            _run(command)
+            if command == "fetch":      # the next request opens the desks again on the new prices
+                with _opening:
+                    _desks.clear()
+    except Exception as e:
+        _update["error"] = str(e)
+    finally:
+        _update["running"] = False
+        _building.release()
+
+
+@app.get("/api/update")
+def get_update():
+    return _update
+
+
+@app.post("/api/update", dependencies=[Depends(same_origin)], status_code=202)
+def start_update():
+    """Prices, research and report, one after another in the background."""
+    if not _building.acquire(blocking=False):
+        raise HTTPException(409, "An update is already running.")
+    _update.update(running=True, error="", step=UPDATE[0][0], at=1)
+    Thread(target=_update_all, daemon=True).start()
+    return _update
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True))
