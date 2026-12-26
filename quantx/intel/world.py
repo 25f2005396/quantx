@@ -9,8 +9,10 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 from urllib.parse import quote
 
+import numpy as np
 import pandas as pd
 
+from ..market import year_before
 from .sources import IST, NSE, YAHOO, Fetcher, stamp
 
 QUOTES = {
@@ -49,7 +51,7 @@ def quote_row(name: str, d) -> dict:
     # The day's change is the vendor's own: its latest daily bars are often blank, and for a future the
     # previous bar may belong to an expired contract.
     day = m.get("regularMarketChangePercent")
-    return {"name": name, "last": last, "day": None if day is None else float(day) / 100, "month": since(30), "year": since(358),
+    return {"name": name, "last": last, "day": None if day is None else float(day) / 100, "month": since(30), "year": None if np.isnan(base := year_before(c, pd.Timestamp(when))) else float(last / base - 1),
             "rolls": bool(m["symbol"].endswith("=F")), "stamp": stamp("quotes", when, d)}
 
 
@@ -57,7 +59,7 @@ def quotes(f: Fetcher) -> dict:
     def one(x):
         group, s, name = x
         try:
-            return group, quote_row(name, f.get("quotes", f"{YAHOO}v8/finance/chart/{quote(s)}", hours=0.25, range="1y", interval="1d"))
+            return group, quote_row(name, f.get("quotes", f"{YAHOO}v8/finance/chart/{quote(s)}", hours=0.25, range="2y", interval="1d"))
         except (RuntimeError, ValueError, KeyError, TypeError) as e:
             return group, {"name": name, "error": str(e)}
     out = {g: [] for g in QUOTES}

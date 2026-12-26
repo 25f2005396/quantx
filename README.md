@@ -34,7 +34,7 @@ Five strategies, each tested on the NIFTY 200 and the NIFTY 50. **None passes va
 
 ## Daily report across asset classes
 
-`python -m quantx report` researches each market below on free public data and writes a dated report, also shown on the dashboard's Home page and the pages under Invest and trade. **It is research only: no part of it can place an order or change the paper account.** Figures are from the report of 24 December 2026.
+`python -m quantx report` researches each market below on free public data and writes a dated report, also shown on the Dashboard and the pages under Invest and trade. **It is research only: no part of it can place an order or change the paper account.** Figures are from the report of 24 December 2026.
 
 | Market | What is done | Finding |
 |---|---|---|
@@ -63,7 +63,7 @@ Two models estimate the chance that the NIFTY 50 rises: a logistic regression on
 | NIFTY 50, 20 sessions | 58.2% | 59.9% | −1.2 |
 | Share beats the middle share, 20 sessions | 51.0% | 50.0% | −0.1 |
 
-"Usual answer" means always naming the more common result. The score compares forecast errors, so a model can be right slightly more often and still be worse. A model gets influence only in proportion to skill already shown. None has any today, so the published chance equals the historical rate.
+"Usual answer" means always naming the more common result. The score compares forecast errors, so a model can be right slightly more often and still be worse. A model gets influence only once its score reaches 3.2. None has any today, so the published chance equals the historical rate. A [stricter test](docs/FORECASTS.md) found no skill in any forecast.
 
 Each forecast is stored before the open in `data/forecasts.db`, with its inputs and model version. The database refuses edits, entries are chained by hash, and a forecast made after the open is rejected. Outcomes are added later and scored by day. Run the report between the US close (about 02:45 in India) and 09:15.
 
@@ -114,9 +114,21 @@ py -m venv .venv
 
 `python -m quantx open` starts QuantX if it is not running and opens it in the browser. On Windows, a desktop shortcut to `.venv\Scripts\python.exe` with the arguments `-m quantx open`, started in the project folder, does the same with a double-click; `web/icon.ico` is its icon. Closing the QuantX window stops it.
 
-- **Update data** on the Home page runs `fetch`, `research` and `report` in turn, in about four minutes.
+- The first page introduces QuantX. **Enter dashboard** opens the app, whose menu groups pages under Overview, Invest and trade, Portfolio, Research and Tools. The Help button explains the verdicts and replays the guided tour. Search (Ctrl K) finds shares, funds, IPOs, pages and definitions.
+- **Update data** on the Dashboard runs `fetch`, `research` and `report` in turn, in about four minutes.
 - **Each page** gives the answer first. The evidence, and the meaning of any technical word, open below it.
 - **Phone access** lets a phone on the same Wi-Fi open the dashboard. It is off each time QuantX starts, and needs a password chosen on the computer. Only a salted hash of it is kept, in `~/.quantx/phone.json`. The link is plain HTTP, so use it only on Wi-Fi you trust, with a password used nowhere else.
+
+- **Settings and data** holds the theme, the default stock list, the data dates and the list of connections.
+
+QuantX is not deployed anywhere. [Putting QuantX on a server](docs/DEPLOYMENT.md) covers a domain, HTTPS and what to settle first.
+
+### Safety of the dashboard
+
+- Only this computer can open it, unless phone access is on. A request passed on by a proxy is never treated as the owner.
+- Commands that change anything need a header that other websites cannot send. No other website may read the answers.
+- Pages may run only QuantX's own scripts, and load nothing from other websites. There is no analytics.
+- Error messages leave out folder names and code. The details stay in the QuantX window.
 
 ## How it fits together
 
@@ -126,14 +138,21 @@ py -m venv .venv
 | `quantx/universe.py`, `nifty200.json`, `nse_archive.py` | Point-in-time membership of both indices; NSE's official prices, used for delisted stocks and to correct the vendor |
 | `quantx/data.py` | Download, provenance hashes, repair of vendor errors, aligned panel |
 | `quantx/costs.py` | STT, stamp duty, exchange, SEBI, GST and DP charges, spread and square-root impact |
-| `quantx/backtest.py` | Event-driven simulator: decide at the close, trade from the next open, partial fills |
+| `quantx/backtest.py` | Standard backtester: decide at the close, trade from the next open, partial fills |
+| `quantx/sim/` | Event-driven simulator: timed events, orders, and accounts for longs, shorts and futures. With the same assumptions it reproduces the standard backtester (`python audit/match_engines.py`). It can also trade at NSE's own prices with splits and payouts, dated charges, limit and stop orders, the day's real volume and stuck prices (`python audit/realistic_fills.py`), under the practice account's risk limits, with stops, targets and margin calls (`python audit/risk_limits.py`), and on real futures contracts with their own lots, margin, rolls and expiry (`python audit/futures_pairs.py`) |
+| `quantx/simulator.py`, `sim/measure.py` | The Strategy simulator page: replays a strategy with chosen costs and rules, explains the difference from the standard backtester step by step, and keeps an append-only record of every run. [How it works](docs/SIMULATOR.md) |
+| `quantx/nse_futures.py` | Downloads NSE's daily futures files into `data/futures/`, apart from the share prices. [What the data holds, its checks and its limits](docs/FUTURES_DATA.md) |
+| `quantx/evidence.py` | Tests whether results are skill or luck: random twins, corrections for everything tried, market conditions, leak checks and an append-only record (`python audit/evidence_run.py`). [Method and findings](docs/EVIDENCE.md): no strategy is supported |
+| `quantx/intel/skill.py` | Tests the price forecasts: log loss against the usual rate, 999 reruns on wrong outcomes, ranges, trading result and live record (`python audit/forecast_run.py`). [Method and findings](docs/FORECASTS.md): no forecast shows skill |
 | `quantx/strategies.py`, `validation.py`, `research.py` | Strategies, statistical tests, and the protocol that joins them |
 | `quantx/options.py` | Black-Scholes, binomial, Monte Carlo, Heston, implied volatility, multi-leg positions |
 | `quantx/risk.py` | VaR, expected shortfall, Kupiec test, covariance shrinkage, risk parity, stress replay |
 | `quantx/scanner.py`, `agents.py` | Setups scored on their own measured history; committee with risk veto |
 | `quantx/paper.py` | Paper desk with stops, loss limits, kill switch and hash-chained audit log |
 | `quantx/intel/` | Asset-class research: sources and data age, verdict rules, one module per market, forecasts and their record, filings, options tests, price providers, data checks, daily report |
-| `quantx/api.py`, `web/` | FastAPI service and a dashboard with no build step |
+| `quantx/api.py` | FastAPI service |
+| `web/` | Landing page (`index.html`), legal pages and app (`app.html`), with no build step: `js/pages.js` holds the pages, `js/core.js` the shared parts, `css/base.css` the colours, type and controls every page shares |
+| `quantx/site.py` | Security headers, public pages, search files and the production address |
 | `quantx/access.py` | Who may open the dashboard: this computer always, a phone only when allowed and signed in |
 
 ## Validation protocol

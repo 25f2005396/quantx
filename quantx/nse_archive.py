@@ -153,6 +153,9 @@ def series(symbols: list[str]) -> dict[str, pd.DataFrame]:
     return out
 
 
+MAX_OPEN_GAP = 0.05     # a 1:10 bonus, the smallest usual one, moves the open by 9%
+
+
 def reconcile(vendor: pd.DataFrame, official: pd.DataFrame, tol: float = 0.01) -> tuple[pd.DataFrame, list[dict]]:
     """Correct a vendor's split-adjusted bars against NSE's unadjusted ones; returns bars and a log.
 
@@ -160,7 +163,8 @@ def reconcile(vendor: pd.DataFrame, official: pd.DataFrame, tol: float = 0.01) -
     corporate action. A bar where it jumps and comes straight back is a bad vendor bar, and is replaced.
     A lasting drop in price that NSE does not show is an adjustment the vendor applied to only part of
     the history, and is extended to the rest. Lasting shifts the other way are ordinary adjustments.
-    Sessions the vendor is missing are filled in.
+    Sessions the vendor is missing are filled in, up to NSE's latest. After the vendor's last bar there is nothing to
+    show whether a jump is a split, so a share that opens more than MAX_OPEN_GAP away is left without a price.
     """
     out, log, w = vendor.copy(), [], 7
     o = official.reindex(out.index)
@@ -184,7 +188,8 @@ def reconcile(vendor: pd.DataFrame, official: pd.DataFrame, tol: float = 0.01) -
         out.loc[day, "volume"] = o.at[day, "volume"] / f
         out.loc[day, "adj"] = out.at[day, "close"] * div
     # Sessions NSE has and the vendor lost. One hole would blank a stock's rolling statistics for months.
-    gaps = official.index[(official.index > out.index[0]) & (official.index < out.index[-1])].difference(out.index)
+    gaps = official.index[official.index > out.index[0]].difference(out.index)
+    end = out.index[-1]
     for day in gaps:
         i = out.index.searchsorted(day) - 1
         prev = out.index[i]
@@ -192,6 +197,9 @@ def reconcile(vendor: pd.DataFrame, official: pd.DataFrame, tol: float = 0.01) -
             continue
         f, div = out.at[prev, "close"] / official.at[prev, "close"], out.at[prev, "adj"] / out.at[prev, "close"]
         x = official.loc[day]
+        if day > end and not abs(x["open"] / official.at[prev, "close"] - 1) <= MAX_OPEN_GAP:
+            log.append({"date": str(day.date()), "fix": "latest bar left blank: possible split or bonus", "official": float(x["close"])})
+            break
         out.loc[day, ["open", "high", "low", "close"]] = (x[["open", "high", "low", "close"]] * f).to_numpy(float)
         out.loc[day, ["volume", "adj"]] = [x["volume"] / f, x["close"] * f * div]
         out = out.sort_index()

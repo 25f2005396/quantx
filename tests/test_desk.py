@@ -1,3 +1,4 @@
+import copy
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
@@ -6,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from conftest import make_panel
 from quantx import agents, broker
 from quantx.agents import Book, Limits
 from quantx.paper import CalendarMismatch, PaperDesk
@@ -279,3 +281,37 @@ def test_live_trading_is_impossible():
 
 def test_every_setup_is_described(sc):
     assert set(sc.fired) == set(sc.strength) == set(SETUPS)
+
+
+@pytest.mark.parametrize("why", ["stop", "kill switch"])
+def test_a_missing_price_cannot_block_a_sale(tmp_path, monkeypatch, why):
+    """One missing day blanks the 20-day volume and volatility averages. Selling must still work."""
+    p = make_panel()
+    t = len(p.dates) - 10
+    for x in (p.open, p.high, p.low, p.close, p.volume, p.turnover):
+        x.iloc[t, 0] = np.nan
+    s = Scanner(p)
+    d = PaperDesk(p, s, tmp_path / "g.db")
+    d.reset(len(p.dates) - 1 - (t - 3))
+    force(monkeypatch, s, stop=0.5)
+    d.step()
+    d.step()
+    d.step()                              # the day without a price: S00 is still held at its last price
+    held = {x["symbol"]: x for x in d.summary()["positions"]}
+    assert held["S00"]["mark"] == pytest.approx(float(p.close["S00"].iloc[t - 1])) and np.isnan(s.adv["S00"].iloc[t])
+    if why == "stop":
+        p.low.iloc[t + 1, 0] = held["S00"]["stop"] * 0.99
+    else:
+        d.kill()
+    d.step()
+    f = d.audit(50, "FILL", "S00")[0]["payload"]
+    assert f["side"] == "SELL" and f["reason"] == why and f["price"] > 0
+    assert "S00" not in [x["symbol"] for x in d.summary()["positions"]] and d.verify()["intact"]
+
+
+def test_an_order_with_no_known_liquidity_is_refused(desk, sc):
+    desk.sc, s, t = copy.copy(sc), desk._load(), 750
+    desk.sc.adv = sc.adv * np.nan
+    with closing(desk._db()) as db, db:
+        assert desk._fill(db, s, t, "S00", 10, 100.0, "test", 90.0) == 0
+    assert not s["positions"] and desk.audit(1)[0]["kind"] == "REJECT"

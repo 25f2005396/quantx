@@ -3,25 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QuantX</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 12 6 7l3 3 5-7' fill='none' stroke='%23338ced' stroke-width='2'/></svg>">
-<link rel="stylesheet" href="style.css?v=3">
+<title>QuantX AI: research for Indian markets</title>
+<meta name="description" content="Tested research on Indian shares, options, IPOs, mutual funds and bonds. Every verdict shows its evidence, costs, sources and dates.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="QuantX AI">
+<meta property="og:title" content="QuantX AI: research for Indian markets">
+<meta property="og:description" content="Tested research on Indian shares, options, IPOs, mutual funds and bonds. Every verdict shows its evidence, costs, sources and dates.">
+<!--origin-->
+<link rel="icon" href="/icon.ico" sizes="16x16 32x32 64x64">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<script src="/js/theme.js"></script>
+<link rel="preload" href="/css/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/css/fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/css/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/landing.css">
 </head>
 <body>
-<aside id="side">
-  <a class="brand" href="#today">QuantX</a>
-  <nav id="nav" aria-label="Pages"></nav>
-  <p id="status" role="status"></p>
-</aside>
-<div id="shade" hidden></div>
-<div class="page">
-  <div id="bar">
-    <button class="b" id="menu" aria-expanded="false" aria-controls="side">Menu</button>
-    <label id="pick" hidden>Stock list <select id="uni"><option value="nifty200">NIFTY 200</option><option value="nifty50">NIFTY 50</option></select></label>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap nav">
+  <a class="logo" href="/">QuantX AI</a>
+  <nav id="links" aria-label="Main"><a href="/#capabilities">Capabilities</a><a href="/#how">How it works</a><a href="/#trust">Transparency</a></nav>
+  <button class="btn square" id="theme" type="button"></button>
+  <a class="btn primary" href="/app.html">Open dashboard</a>
+  <button class="btn square" id="menu" type="button" aria-controls="links" aria-expanded="false" aria-label="Open menu"></button>
+</div></header>
+<main id="main">
+<section class="wrap hero ruled">
+  <p class="label">QuantX AI / Indian market research</p>
+  <h1><span class="l"><span>Research</span> <span class="step">Indian</span></span> <span class="l"><span>markets</span> <span class="step">with the</span></span> <span class="l"><b>evidence</b> <span class="step">in view.</span></span></h1>
+  <div class="cols"><div class="say">
+    <p>QuantX AI tests ideas on shares, options, IPOs, mutual funds and bonds against years of real prices and costs. Then it tells you which ones hold up, and which do not.</p>
+    <div class="acts"><a class="btn primary big" href="/app.html">Open dashboard</a><a class="text" href="#capabilities">See what it covers<span class="arrow" aria-hidden="true">→</span></a></div>
+    <p class="fine">Research and practice only. QuantX cannot place real orders.</p>
   </div>
-  <main id="main" tabindex="-1"></main>
-</div>
+  <figure class="panel" id="panel"><div class="load" role="status">Loading market history…</div><noscript><style>.load[role=status], #proof { display: none; }</style><div class="load">The chart needs JavaScript.</div></noscript></figure></div>
+</section>
+<section class="sec slab" id="capabilities"><div class="wrap">
+  <div class="intro cols"><p class="label">01 / Capabilities</p><h2>What you can research</h2><p>Each area answers a plain question first, then lets you open the evidence behind it. Everything listed here works today.</p></div>
+  <div class="feature cols">
+    <article class="feat lead"><div class="shot"><picture class="on-light"><source media="(max-width: 600px)" srcset="/css/shots/market-light-phone.webp" width="780" height="1040"><img src="/css/shots/market-light.webp" width="1800" height="1125" loading="lazy" alt="The market overview page, with index levels and a two-year NIFTY 200 chart"></picture><picture class="on-dark"><source media="(max-width: 600px)" srcset="/css/shots/market-dark-phone.webp" width="780" height="1040"><img src="/css/shots/market-dark.webp" width="1800" height="1125" loading="lazy" alt="The market overview page, with index levels and a two-year NIFTY 200 chart"></picture></div><div><h3><span class="num">01</span>Market overview</h3><p>See whether the Indian market is rising, falling or unsettled, which sectors lead, and what moved unusually.</p><a class="text" href="/app.html#market">Open the market overview<span class="arrow" aria-hidden="true">→</span></a></div></article>
+    <article class="feat"><div class="shot"><picture class="on-light"><source media="(max-width: 600px)" srcset="/css/shots/strategies-light-phone.webp" width="780" height="1040"><img src="/css/shots/strategies-light.webp" width="1800" height="1125" loading="lazy" alt="The strategy page, headed No strategy has proved itself yet, with a table of results"></picture><picture class="on-dark"><source media="(max-width: 600px)" srcset="/css/shots/strategies-dark-phone.webp" width="780" height="1040"><img src="/css/shots/strategies-dark.webp" width="1800" height="1125" loading="lazy" alt="The strategy page, headed No strategy has proved itself yet, with a table of results"></picture></div><div><h3><span class="num">02</span>Strategy backtesting</h3><p>Five strategies tested on index members as they were at the time, including those later dropped.</p><a class="text" href="/app.html#strategies">See every result<span class="arrow" aria-hidden="true">→</span></a></div></article>
+    <article class="feat"><div class="shot"><picture class="on-light"><source media="(max-width: 600px)" srcset="/css/shots/predictions-light-phone.webp" width="780" height="1040"><img src="/css/shots/predictions-light.webp" width="1800" height="1125" loading="lazy" alt="The prediction history page, listing recorded forecasts"></picture><picture class="on-dark"><source media="(max-width: 600px)" srcset="/css/shots/predictions-dark-phone.webp" width="780" height="1040"><img src="/css/shots/predictions-dark.webp" width="1800" height="1125" loading="lazy" alt="The prediction history page, listing recorded forecasts"></picture></div><div><h3><span class="num">03</span>Prediction record</h3><p>Forecasts are recorded before the market opens, never edited, and scored when their period ends.</p><a class="text" href="/app.html#predictions">Open the record<span class="arrow" aria-hidden="true">→</span></a></div></article>
+  </div>
+  <p class="shots">Screenshots of the QuantX dashboard, taken on 26 December 2026.</p>
+  <ol class="rows">
+    <li><a href="/app.html#forecasts"><span class="num">04</span><div><h3>Research and forecasts</h3><p>Statistical models forecast the market, and their past accuracy is shown beside every forecast. A model with no proven skill has no say.</p><span class="go">See the models</span></div><span class="arrow" aria-hidden="true">→</span></a></li>
+    <li><a href="/app.html#swing"><span class="num">05</span><div><h3>Intraday and swing trading</h3><p>Trading rules tested on past prices after estimated costs, so you can see which ones lose money.</p><span class="go">Review trading rules</span></div><span class="arrow" aria-hidden="true">→</span></a></li>
+    <li><a href="/app.html#derivatives"><span class="num">06</span><div><h3>Options and derivatives</h3><p>What option prices assume, what each position can make or lose, and how it did in the past.</p><span class="go">Study options</span></div><span class="arrow" aria-hidden="true">→</span></a></li>
+    <li><a href="/app.html#ipo"><span class="num">07</span><div><h3>IPO research</h3><p>Open and upcoming issues, with how hundreds of earlier ones did on day one and a year later.</p><span class="go">Check current IPOs</span></div><span class="arrow" aria-hidden="true">→</span></a></li>
+    <li><a href="/app.html#companies"><span class="num">08</span><div><h3>Company analysis</h3><p>Company accounts ranked against sector peers on quality and price, with warning signs listed.</p><span class="go">Research companies</span></div><span class="arrow" aria-hidden="true">→</span></a></li>
+    <li><a href="/app.html#funds"><span class="num">09</span><div><h3>Mutual funds and bonds</h3><p>Funds compared with a simple index fund, and government bond yields explained.</p><span class="go">Compare funds</span></div><span class="arrow" aria-hidden="true">→</span></a></li>
+    <li><a href="/app.html#holdings"><span class="num">10</span><div><h3>Your portfolio</h3><p>Check your own shares for concentration and risk. They stay in a file on your computer.</p><span class="go">Review holdings</span></div><span class="arrow" aria-hidden="true">→</span></a></li>
+  </ol>
+  <div class="coming cols"><div><h3>Not available yet</h3><p>These are planned and are not part of QuantX today.</p></div><ul><li>Live streaming prices<span class="label">Planned</span></li><li>Written analysis by language models<span class="label">Planned</span></li><li>Corporate bonds and MCX commodities<span class="label">Planned</span></li><li>Broker account sync<span class="label">Planned</span></li><li>Real orders, with human approval<span class="label">Planned</span></li></ul></div>
+</div></section>
+<section class="sec slab how" id="how"><div class="wrap">
+  <div class="intro cols"><p class="label">02 / How it works</p><h2>How it works</h2><p class="pull">You can stop at any step. Nothing asks you to trade.</p></div>
+  <ol class="steps">
+    <li><span class="num" aria-hidden="true">1</span><div><h3>Explore markets</h3><p>Indices, sectors, shares and financial news, each with its date and source.</p><a class="text" href="/app.html#market">Market overview<span class="arrow" aria-hidden="true">→</span></a></div></li>
+    <li><span class="num" aria-hidden="true">2</span><div><h3>Read the verdicts</h3><p>Research verdicts across shares, IPOs, funds, bonds and options.</p><a class="text" href="/app.html#daily">Daily intelligence<span class="arrow" aria-hidden="true">→</span></a></div></li>
+    <li><span class="num" aria-hidden="true">3</span><div><h3>Check the evidence</h3><p>Accounts, tested results, past comparisons and risks behind every verdict.</p><a class="text" href="/app.html#companies">Long-term investing<span class="arrow" aria-hidden="true">→</span></a></div></li>
+    <li><span class="num" aria-hidden="true">4</span><div><h3>Evaluate decisions</h3><p>Compare scenarios and read the reasons for and against.</p><a class="text" href="/app.html#calculator">Options calculator<span class="arrow" aria-hidden="true">→</span></a></div></li>
+    <li><span class="num" aria-hidden="true">5</span><div><h3>Practice and monitor</h3><p>Follow the rules with pretend money, and check how forecasts turned out.</p><a class="text" href="/app.html#practice">Practice account<span class="arrow" aria-hidden="true">→</span></a></div></li>
+  </ol>
+</div></section>
+<section class="wrap sec ruled" id="trust">
+  <div class="intro cols"><p class="label">03 / Transparency and method</p><h2>Transparency and method</h2><p>Most trading ideas fail an honest test. QuantX shows a failure as clearly as a success.</p></div>
+  <div class="proof" id="proof"></div>
+  <dl class="trust">
+    <div><dt>Sources and timestamps</dt><dd id="d-sources">Every verdict names its source and the time of its data.</dd></div>
+    <div><dt>Delays and coverage</dt><dd id="d-delay">Quotes are delayed and share prices are end of day. Nothing is labelled live.</dd></div>
+    <div><dt>Research method</dt><dd>Rules are tested on days they had not seen, after costs, and must beat luck by a wide margin before QuantX says Buy.</dd></div>
+    <div><dt>Risk evaluation</dt><dd>Fixed limits on position size, sector weight, daily loss and total loss decide last. No forecast can override them.</dd></div>
+    <div><dt>Prediction tracking</dt><dd>Each forecast is locked to the one before it, so a later change would show.</dd></div>
+    <div><dt>Practice and real trading</dt><dd>The practice account uses pretend money and real past prices. Real trading is switched off.</dd></div>
+    <div><dt>Limits of forecasts</dt><dd id="d-limits">A forecast is a chance, never a promise.</dd></div>
+    <div><dt>Your privacy</dt><dd>QuantX runs on your computer. It never asks for a brokerage password or OTP.</dd></div>
+  </dl>
+</section>
+<section class="close slab"><div class="wrap"><h2>See the latest research</h2><p>Start with the dashboard. A one-minute tour explains each part.</p><a class="btn primary big" href="/app.html">Open dashboard</a></div></section>
+</main>
+<footer><div class="wrap foot">
+  <div><a class="logo" href="/">QuantX AI</a><p>QuantX AI is a research and education tool. It does not give personal investment advice, promise returns or place real orders. Prices are delayed or end of day. Investing can lose money.</p></div>
+  <nav aria-label="Footer">
+    <div><h2>Product</h2><a href="/app.html">Open dashboard</a><a href="/#capabilities">Capabilities</a><a href="/#how">How it works</a></div>
+    <div><h2>Research</h2><a href="/app.html#market">Market overview</a><a href="/app.html#strategies">Strategy backtesting</a><a href="/app.html#predictions">Prediction record</a></div>
+    <div><h2>Legal</h2><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms and conditions</a></div>
+    <div><h2>Information</h2><a href="/#trust">Transparency</a><a href="/app.html#sources">Data sources</a></div>
+  </nav>
+  <p class="copy">© <span id="year">2026</span> QuantX AI</p>
+</div></footer>
 <div id="tip" hidden></div>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="/js/landing.js"></script>
 </body>
 </html>

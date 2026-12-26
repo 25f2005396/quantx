@@ -1,0 +1,12 @@
+# A template, not in use. Replace example.com, then read docs/DEPLOYMENT.md.
+# Caddy gets and renews the HTTPS certificate, and sends http:// visitors to https://.
+example.com {
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy 127.0.0.1:8000
+}
+
+www.example.com {
+	redir https://example.com{uri} permanent
+}

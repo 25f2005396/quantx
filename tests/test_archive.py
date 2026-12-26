@@ -63,3 +63,21 @@ def test_missing_session_is_filled(bars):
     assert [x["fix"] for x in log] == ["bar added"] and out.index.equals(bars.index)
     assert out["close"].iloc[30] == pytest.approx(bars["close"].iloc[30])
     assert out["adj"].iloc[30] == pytest.approx(bars["adj"].iloc[30], rel=1e-3)
+
+
+def test_missing_latest_session_is_filled(bars):
+    out, log = reconcile(bars.iloc[:-2], bars)
+    assert [x["fix"] for x in log] == ["bar added"] * 2 and out.index.equals(bars.index)
+    assert out["close"].iloc[-1] == pytest.approx(bars["close"].iloc[-1])
+
+
+def test_a_possible_bonus_on_the_latest_session_is_not_filled(bars):
+    """NSE's price falls 9% for a 1:10 bonus. Filled in as it stands, it would look like a loss."""
+    official = bars.copy()
+    official.iloc[-2:, :4] /= 1.1
+    out, log = reconcile(bars.iloc[:-2], official)
+    assert out.equals(bars.iloc[:-2]) and [x["fix"][:15] for x in log] == ["latest bar left"]
+
+
+def test_a_delisted_share_gets_no_new_bars(bars):
+    assert not reconcile(bars.iloc[:60], bars.iloc[:60])[1]

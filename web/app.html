@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · QuantX AI</title>
+<meta name="description" content="The QuantX AI dashboard: research, forecasts and a practice account for Indian markets.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#dfe0dc">
+<link rel="icon" href="/icon.ico" sizes="16x16 32x32 64x64">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/css/fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="modulepreload" href="/js/core.js">
+<link rel="modulepreload" href="/js/pages.js">
+<link rel="modulepreload" href="/js/charts.js">
+<link rel="modulepreload" href="/js/icons.js">
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Skip to content</a>
+<aside id="side"><div class="sh"><span id="logo"></span><button class="btn square" id="shut" aria-label="Close menu"></button></div><nav id="nav" aria-label="Pages"></nav><p class="mode">Practice only.<br>Real trading is off.</p></aside>
+<div id="shade" hidden></div>
+<div class="page">
+  <header id="bar">
+    <button class="btn square" id="fold" aria-label="Collapse the menu"></button>
+    <button id="find"><span id="findicon"></span><span class="ft">Search<span class="lg">&nbsp;stocks, funds and pages</span></span><kbd>Ctrl K</kbd></button>
+    <a id="fresh" class="fresh" href="#sources"></a>
+    <button class="btn square" id="help" aria-label="Help and guide"></button>
+    <button class="btn square" id="theme"></button>
+  </header>
+  <main id="main" tabindex="-1"><noscript><h1>QuantX needs JavaScript</h1><p>Turn on JavaScript for this address, then reload the page.</p></noscript></main>
+  <footer class="legal"><p>Research and education only. Prices are delayed or end of day. Investing can lose money.</p><nav aria-label="Legal"><a href="/">Homepage</a><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms and conditions</a></nav><p>© <span id="year"></span> QuantX AI</p></footer>
+</div>
+<nav id="tabs" aria-label="Quick navigation"></nav>
+<dialog id="drawer" class="light" aria-label="Detailed analysis"><button class="btn square x" data-close aria-label="Close"></button><div class="body"></div></dialog>
+<dialog id="search" class="light" aria-label="Search"><div class="sbox"><span id="sicon"></span><input type="search" id="ask" placeholder="Try Reliance, IPO or Sharpe" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="hits" aria-label="Search stocks, funds, indices and pages"><button class="btn small" data-close>Close</button></div><div id="hits" role="listbox" aria-label="Results"></div></dialog>
+<dialog id="guide" class="light" aria-label="Guide to QuantX"><button class="btn square x" data-close aria-label="Close"></button><div class="body"></div></dialog>
+<dialog id="confirm" aria-labelledby="ctitle"><form method="dialog"><h2 id="ctitle"></h2><p></p><div class="gacts"><button class="btn" value="">Cancel</button><button class="btn danger" value="yes"></button></div></form></dialog>
+<div id="tour" role="dialog" aria-modal="true" aria-label="Guided tour" hidden></div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="live" class="sr" role="status"></div>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

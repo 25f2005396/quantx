@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from quantx import api
+from quantx import api, market
 from quantx.intel import bonds, derivs, equity, funds, intraday, ipo, portfolio, report, world
 from quantx.intel.assess import Assessment, ruling
 from quantx.intel.sources import IST, SOURCES, Download, Fetcher, freshness, latest_session_file, stamp
@@ -72,6 +72,20 @@ def test_day_change_survives_blank_vendor_bars():
     assert q["day"] == pytest.approx(0.005)
     assert q["month"] == pytest.approx(101 / close[-31] - 1)
     assert q["year"] is None     # only 300 days are held, and that is not a year
+
+
+def test_every_page_measures_a_year_from_the_same_close():
+    """The dashboard counted 358 days and Market overview 252 sessions, so one index showed two yearly changes."""
+    days = pd.bdate_range(end="2026-12-24", periods=520, name="date")
+    close = pd.Series(np.linspace(80, 120, 520), days)
+    want = close.iloc[-1] / close.loc["2025-12-24"] - 1
+    assert market._index_row("X", close, 519)["year"] == pytest.approx(want)
+    meta = {"regularMarketPrice": 120.0, "regularMarketTime": int((days[-1] + pd.Timedelta(hours=10)).timestamp()), "regularMarketChangePercent": 0.5, "symbol": "^X"}
+    bars = {"meta": meta, "timestamp": [int((d + pd.Timedelta(hours=3, minutes=45)).timestamp()) for d in days], "indicators": {"quote": [{"close": list(close)}]}}
+    assert world.quote_row("X", dl({"chart": {"result": [bars]}}))["year"] == pytest.approx(want)
+    # A holiday on that date uses the close before it; a longer gap or a short history gives no figure.
+    assert market.year_before(close.drop(pd.Timestamp("2025-12-24")), days[-1]) == close.loc["2025-12-23"]
+    assert np.isnan(market.year_before(close.drop(close.loc["2025-12-10":"2025-12-24"].index), days[-1])) and np.isnan(market.year_before(close.iloc[-200:], days[-1]))
 
 
 def test_headlines_are_plain_text_with_safe_links():

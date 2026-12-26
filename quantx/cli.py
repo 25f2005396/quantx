@@ -1,4 +1,4 @@
-"""python -m quantx {build,fetch,research,paper,report,provider,serve,open}"""
+"""python -m quantx {build,fetch,research,paper,report,provider,password,serve,open}"""
 import argparse
 import json
 
@@ -55,6 +55,7 @@ def main() -> None:
     q.add_argument("symbols", nargs="*", default=["RELIANCE", "TCS", "HDFCBANK"])
     s = sub.add_parser("serve", help="run the API and dashboard")
     s.add_argument("--port", type=int, default=8000)
+    sub.add_parser("password", help="choose the sign-in password for phones or a server")
     sub.add_parser("open", help="start QuantX if needed and show it in the browser")
     a = ap.parse_args()
 
@@ -96,6 +97,14 @@ def main() -> None:
         for x in providers.compare(p.quotes(a.symbols), nse[nse["SctySrs"] == "EQ"].set_index("TckrSymb")["ClsPric"].astype(float)):
             gap = "no official close" if x["gap"] is None else f"{x['gap']:+.2%} from the close"
             print(f"  {x['symbol']}: {x['last']:,.2f}, bid {x['bid'] or 'none'}, ask {x['ask'] or 'none'}, {gap}, traded {x['traded_at'][:19]} ({x['status']}){' SUSPECT' if x['suspect'] else ''}")
+    elif a.cmd == "password":
+        from getpass import getpass
+        from . import access
+        first = getpass(f"New password, at least {access.MIN_LENGTH} characters: ")
+        if len(first) < access.MIN_LENGTH or first != getpass("Type it again: "):
+            raise SystemExit("Not saved: the password is too short, or the two are different.")
+        access.set_password(first)
+        print("Saved. Every device must sign in again.")
     elif a.cmd == "open":
         launch()
     else:

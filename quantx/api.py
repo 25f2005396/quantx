@@ -2,25 +2,32 @@
 from __future__ import annotations
 
 import json
+import logging
 import subprocess
 import sys
 from contextlib import asynccontextmanager
+from datetime import date
 from functools import lru_cache
+from pathlib import Path
 from threading import Lock, Thread
 from typing import Annotated, Literal
 
 import numpy as np
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+import pandas as pd
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import BUILD, DATA, ROOT, access, data, engine, market, options, universe
+from . import BUILD, DATA, ROOT, access, data, engine, market, options, simulator, site, universe
 from .agents import decide
 from .intel import report as daily
 from .paper import CalendarMismatch, PaperDesk, clean
 from .risk import CASH
 from .scanner import MIN_T, SETUPS, Scanner
+from .strategies import SPECS
 
 
 class Desk:
@@ -53,20 +60,38 @@ async def lifespan(_):
     yield
 
 
-app = FastAPI(title="QuantX", lifespan=lifespan)
+app = FastAPI(title="QuantX", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.middleware("http")
 async def every_request(request: Request, call_next):
-    """Check who is asking. Browsers must also ask before reusing a page, or an upgrade would not show."""
-    r = await access.gate(request, call_next)
-    r.headers["Cache-Control"] = "no-cache"
-    return r
+    """Check who is asking and how much they send, then add the security headers."""
+    if request.method not in ("GET", "HEAD") and int(request.headers.get("content-length") or 0) > site.MAX_BODY:
+        r = JSONResponse({"detail": "That request is too large."}, 413)
+    else:
+        r = await access.gate(request, call_next)
+    return site.protect(request.url.path, r)
+
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 @app.exception_handler(FileNotFoundError)
 async def missing(_: Request, e: FileNotFoundError):
-    return JSONResponse({"detail": str(e)}, 503)
+    logging.getLogger("uvicorn.error").warning("missing file: %s", e)
+    return JSONResponse({"detail": "Market data is missing. Open the dashboard and press Update data."}, 503)
+
+
+@app.exception_handler(RequestValidationError)
+async def refused(_: Request, e: RequestValidationError):
+    """Which figure was wrong and why. The figure itself is not repeated: NaN cannot be written as JSON."""
+    return JSONResponse({"detail": [{"loc": [str(x) for x in d["loc"]], "msg": d["msg"]} for d in e.errors()]}, 422)
+
+
+@app.exception_handler(Exception)
+async def broken(request: Request, _: Exception):
+    """The server log keeps the details; the browser is not told about files or code."""
+    return site.protect(request.url.path, JSONResponse({"detail": "Something went wrong inside QuantX. The details are in the QuantX window on the computer."}, 500))
 
 
 @app.exception_handler(CalendarMismatch)
@@ -94,10 +119,17 @@ def get_market(d: On):
     return clean({"universe": d.u.name} | market.overview(d.p, d.sc.regime, d.u.index))
 
 
+@app.get("/api/companies")
+def companies(d: On):
+    """Company names of today's members, so people can search by name."""
+    x = pd.read_csv(DATA / f"{d.u.slug}.csv")
+    return dict(zip(x["Symbol"], x["Company Name"]))
+
+
 @app.get("/api/scanner")
 def get_scanner(d: On):
     t = len(d.p.dates) - 1
-    typical = float(np.median([d.sc.cost(s, t) for s in d.p.symbols if d.p.member[s].iloc[t]]))
+    typical = d.sc.typical_cost(t)
     return clean({"date": str(d.p.dates[t].date()), "opportunities": d.sc.scan(t), "avoid": d.sc.avoid(t), "typical_cost": typical, "min_t": MIN_T,
                   "setups": [{"name": k, "rule": v, **d.sc.evidence(k, t, typical)} for k, v in SETUPS.items()]})
 
@@ -114,7 +146,7 @@ def committee(setup: str, symbol: str, d: On):
 def research(d: On):
     f = DATA / f"research_{d.u.slug}.json"
     if not f.exists():
-        raise HTTPException(503, "No research yet. Run: python -m quantx research")
+        raise HTTPException(503, "The strategies have not been tested yet. Open the dashboard and press Update data.")
     r = json.loads(f.read_text())
     return clean(r | {"stale": r["data"] != data.fingerprint()})
 
@@ -156,13 +188,13 @@ def kill(d: On):
 
 
 @app.get("/api/audit")
-def audit(d: On, limit: int = 100, kind: str | None = None, symbol: str | None = None):
+def audit(d: On, limit: int = 100, kind: Annotated[str | None, Query(max_length=20)] = None, symbol: Annotated[str | None, Query(max_length=30)] = None):
     return {"chain": d.paper.verify(), "entries": d.paper.audit(min(max(limit, 1), 500), kind or None, symbol or None)}
 
 
 class Leg(BaseModel):
     kind: str = Field(pattern="^(call|put)$")
-    strike: float = Field(gt=0)
+    strike: float = Field(gt=0, le=1e7)
     qty: float = Field(ge=-100, le=100)
 
 
@@ -211,8 +243,8 @@ def price(q: OptionQuery):
 
 
 @app.get("/api/book")
-def book(seed: int = 1, events: int = 4000):
-    return clean(engine.snapshot(abs(seed), min(max(events, 100), 20_000)))
+def book(seed: Annotated[int, Query(ge=0, lt=2 ** 31)] = 1, events: Annotated[int, Query(ge=100, le=20_000)] = 4000):
+    return clean(engine.snapshot(seed, events))
 
 
 @app.get("/api/book/execution")
@@ -228,7 +260,7 @@ _building = Lock()
 def get_report():
     r = daily.latest()
     if r is None:
-        raise HTTPException(503, "No daily report yet. Run: python -m quantx report")
+        raise HTTPException(503, "No daily report yet. Open the dashboard and press Update data.")
     return r
 
 
@@ -282,7 +314,16 @@ def _run(command: str) -> None:
     r = subprocess.run([sys.executable, "-m", "quantx", command], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode:
-        raise RuntimeError((r.stderr.strip().splitlines() or [f"{command} failed"])[-1][:300])
+        logging.getLogger("uvicorn.error").error("%s failed:\n%s", command, r.stderr[-4000:])
+        raise RuntimeError(_plain((r.stderr.strip().splitlines() or [f"{command} failed"])[-1]))
+
+
+def _plain(text: str) -> str:
+    """An error without the names of folders on this computer."""
+    for folder in (ROOT, Path.home()):
+        for x in (str(folder).replace("\\", "\\\\"), str(folder), folder.as_posix()):
+            text = text.replace(x, "")
+    return text[:300]
 
 
 def _update_all() -> None:
@@ -294,7 +335,7 @@ def _update_all() -> None:
                 with _opening:
                     _desks.clear()
     except Exception as e:
-        _update["error"] = str(e)
+        _update["error"] = _plain(str(e))
     finally:
         _update["running"] = False
         _building.release()
@@ -308,11 +349,126 @@ def get_update():
 @app.post("/api/update", dependencies=[Depends(same_origin)], status_code=202)
 def start_update():
     """Prices, research and report, one after another in the background."""
+    if _runner.state["running"]:
+        raise HTTPException(409, "A simulation is running. Update the data when it has finished.")
     if not _building.acquire(blocking=False):
         raise HTTPException(409, "An update is already running.")
     _update.update(running=True, error="", step=UPDATE[0][0], at=1)
     Thread(target=_update_all, daemon=True).start()
     return _update
+
+
+_runner = simulator.Runner()
+
+
+class Simulation(BaseModel):
+    strategy: Literal[*SPECS]
+    setting: str = Field(simulator.WALK, pattern=r"^(walk|\d{1,3})$")
+    shares: list[Annotated[str, Field(max_length=30)]] = Field([], max_length=400)
+    sector: str = Field("", max_length=60)
+    first: date | None = None
+    last: date | None = None
+    capital: float = Field(1e7, ge=1e4, le=1e10)
+    rules: Literal["realistic", "standard"] = "realistic"
+    book: Literal["", "futures", "shares"] = ""
+    charges: Literal["dated", "today"] = "dated"
+    fee_times: float = Field(1, ge=0, le=5)
+    slippage_times: float = Field(1, ge=0, le=5)
+    participation: float = Field(0.05, ge=0.001, le=0.25)
+    delay: int = Field(1, ge=1, le=5)
+    keep: int = Field(0, ge=0, le=20)
+    limits: bool = False
+
+
+@app.get("/api/simulator")
+def simulator_choices(d: On):
+    """What can be simulated on this stock list, and everything that has been."""
+    known, verdicts = [], simulator.verdicts()
+    for k, s in SPECS.items():
+        try:
+            walk = str(d.p.dates[d.p.dates.get_loc(simulator.folds(d.u.slug, k)[0]["from"]) - 1].date())
+        except simulator.Refused as e:
+            walk = None
+            why = str(e)
+        known.append({"name": k, "hypothesis": s.hypothesis, "rule": s.math, "settings": simulator.settings(k, d.p.breadth), "walk_from": walk, "why_not": None if walk else why,
+                      "pairs": not s.long_only, "verdict": verdicts.get(f"{d.u.slug} {k}")})
+    runs = _runner.store.runs()
+    # An unfinished row is a run that was cut off, unless it is the one running now.
+    for x in runs:
+        if _runner.state["running"] and x["run"] == _runner.state["run"]:
+            x["state"] = "running"
+    return clean({"universe": d.u.name, "strategies": known, "sectors": sorted(set(d.p.sector.dropna())), "symbols": d.p.symbols, "fixed_from": str(d.p.dates[simulator.WARMUP].date()),
+                  "last": min(simulator.LAST, str(d.p.dates[-1].date())), "locked": simulator.LAST, "job": _runner.state, "intact": _runner.store.intact(),
+                  "tried": len({x["key"] for x in runs}), "runs": [{k: v for k, v in x.items() if k != "key"} | {"choices": simulator.describe(x["request"]), "list": universe.get(x["request"]["universe"]).name} for x in runs[:200]]})
+
+
+@app.get("/api/simulator/job")
+def simulator_job():
+    return _runner.state
+
+
+@app.post("/api/simulator", dependencies=[Depends(same_origin)], status_code=202)
+def simulate(b: Simulation, d: On):
+    """Start one simulation. Nothing here reaches a broker: there is no code that could."""
+    if _update["running"]:
+        raise HTTPException(409, "The data is being updated. Try again when that has finished.")
+    asked = b.model_dump() | {"first": str(b.first or ""), "last": str(b.last or ""), "shares": tuple(s.strip().upper() for s in b.shares if s.strip())}
+    try:
+        return _runner.start(simulator.check(simulator.Request(universe=d.u.slug, **asked), d.p))
+    except simulator.Refused as e:
+        raise HTTPException(422, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/simulator/stop", dependencies=[Depends(same_origin)])
+def stop_simulation():
+    if not _runner.state["running"]:
+        raise HTTPException(409, "No simulation is running.")
+    _runner.stop()
+    return {"ok": True}
+
+
+@app.get("/api/simulator/runs/{run}")
+def simulation(run: int):
+    x = next((x for x in _runner.store.runs() if x["run"] == run), None)
+    if x is None:
+        raise HTTPException(404, "There is no simulation with that number.")
+    r = x["request"]
+    # The same strategy on the same list, whatever the other choices: each one was another chance to look good by luck.
+    tried = {y["key"] for y in _runner.store.runs() if (y["request"]["universe"], y["request"]["strategy"]) == (r["universe"], r["strategy"])}
+    return clean({k: v for k, v in x.items() if k != "key"} | {"result": _runner.store.result(run), "tried": len(tried), "choices": simulator.describe(r), "verdict": simulator.verdicts().get(f"{r['universe']} {r['strategy']}"),
+                  "universe": universe.get(r["universe"]).name, "untouched": _runner.untouched(run) if x["state"] == "done" else None})
+
+
+@app.get("/api/simulator/runs/{run}/{what}")
+def simulation_rows(run: int, what: Literal["orders", "trades"], state: Annotated[str, Query(max_length=12)] = "", share: Annotated[str, Query(max_length=30)] = "",
+                    worst: bool = False, page: Annotated[int, Query(ge=0, le=100_000)] = 0):
+    got = _runner.listing(run, what, state, share.strip().upper(), worst, page)
+    if got is None:
+        raise HTTPException(404, "The orders of this simulation were not kept.")
+    return got
+
+
+@app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+def unknown(rest: str):
+    raise HTTPException(404, "QuantX has nothing at that address.")
+
+
+@app.get("/")
+@app.get("/privacy.html")
+@app.get("/terms.html")
+def public(request: Request):
+    return site.page(request.url.path)
+
+
+app.get("/robots.txt")(site.robots)
+app.get("/sitemap.xml")(site.sitemap)
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return FileResponse(site.WEB / "icon.ico")
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True))

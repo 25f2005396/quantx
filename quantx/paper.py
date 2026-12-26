@@ -114,11 +114,14 @@ class PaperDesk:
 
     def _fill(self, db, s, t, sym, qty, ref, reason, stop=None) -> int:
         """Execute up to the liquidity cap; qty < 0 sells. Returns the signed quantity filled."""
-        adv, vol = float(self.sc.adv[sym].iloc[t - 1]), float(self.sc.vol[sym].iloc[t - 1])
-        n = min(abs(qty), int(PARTICIPATION * adv / ref))
+        # One missing price blanks these averages for 20 sessions. The last known values are used, so a stop or the
+        # kill switch can still sell.
+        adv, vol = (float(x[sym].iloc[:t].ffill().iloc[-1]) for x in (self.sc.adv, self.sc.vol))
+        known = np.isfinite([adv, vol]).all()
+        n = min(abs(qty), int(PARTICIPATION * adv / ref)) if known else 0
         sign = 1 if qty > 0 else -1
         price = ref * (1 + sign * float(DELIVERY.slippage(n * ref, adv, vol)))
-        if sign > 0:
+        if sign > 0 and known:
             n = min(n, int(s["cash"] / (price * 1.0015)))
         if n <= 0:
             self._audit(db, s["date"], "REJECT", {"symbol": sym, "qty": qty, "reason": "no cash or liquidity"})

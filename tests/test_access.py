@@ -4,7 +4,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from quantx import access, api
+from quantx import access, api, site
 
 HEAD = {"X-QuantX": "1"}
 GOOD = "only-for-this-test"
@@ -107,3 +107,52 @@ def test_a_failed_update_says_so_and_can_be_tried_again(monkeypatch):
         assert c.post("/api/update", headers=HEAD).status_code == 409
     finally:
         api._building.release()
+
+
+def test_a_request_through_a_proxy_is_not_the_owner(on):
+    c = device("127.0.0.1", "http://localhost:8000")
+    for h in access.FORWARDED:
+        assert c.get("/api/update", headers={h: "203.0.113.9"}).status_code == 401
+
+
+def test_a_refused_device_sees_a_page_not_code(on, monkeypatch):
+    monkeypatch.setattr(access, "_server", None)
+    assert "<h1>" in device().get("/").text and device().get("/api/update").json()["detail"]
+
+
+@pytest.fixture
+def server(on, monkeypatch):
+    """Behind an HTTPS proxy on a public name, with phone access off."""
+    monkeypatch.setattr(access, "_server", None)
+    monkeypatch.setattr(site, "URL", "https://quantx.example")
+
+
+def test_on_a_server_only_the_public_pages_are_open(server):
+    c = device("127.0.0.1", "https://quantx.example")
+    assert [c.get(p).status_code for p in ("/", "/privacy.html", "/terms.html", "/robots.txt", "/sitemap.xml", "/css/base.css")] == [200] * 6
+    assert [c.get(p).status_code for p in ("/app.html", "/api/market", "/api/report", "/api/paper", "/api/phone")] == [401] * 5
+    assert c.post("/api/paper/kill", headers=HEAD).status_code == 401 and c.post("/").status_code == 401
+    r = c.post("/login", data={"password": GOOD})
+    assert r.status_code == 303 and "Secure" in r.headers["set-cookie"] and c.get("/api/update").status_code == 200
+    assert c.post("/api/phone", json={"on": True}, headers=HEAD).status_code == 403
+
+
+def test_on_a_server_nobody_is_the_owner(server):
+    for host in ("http://localhost:8000", "http://127.0.0.1:8000", "https://other.example"):
+        assert device("127.0.0.1", host).get("/api/update").status_code == 403
+
+
+def test_a_server_describes_itself_to_search_engines(server):
+    c = device("127.0.0.1", "https://quantx.example")
+    r = c.get("/terms.html")
+    assert '<link rel="canonical" href="https://quantx.example/terms.html">' in r.text and "x-robots-tag" not in r.headers
+    assert r.headers["strict-transport-security"] and "noindex" in c.get("/app.html").headers["x-robots-tag"]
+    assert "https://quantx.example/privacy.html" in c.get("/sitemap.xml").text and "app.html" not in c.get("/sitemap.xml").text
+    assert "Disallow: /app.html" in c.get("/robots.txt").text
+
+
+@pytest.mark.parametrize("bad", ["http://quantx.example", "quantx.example", "https://a@quantx.example", "https://quantx.example/path"])
+def test_a_wrong_production_address_stops_the_start(bad):
+    with pytest.raises(ValueError):
+        site.read_url(bad)
+    assert site.read_url("https://quantx.example/") == "https://quantx.example"

@@ -5,3 +5,8 @@ build/
 data/
 *.pyc
 .env
+.env.*
+*.pem
+*.key
+provider.json
+phone.json

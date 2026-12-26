@@ -46,7 +46,7 @@ def swing(panel, sc: Scanner, st: dict) -> dict:
     """The audited scanner's view, one line per setup. Same bar as the paper desk."""
     t = len(panel.dates) - 1
     found = sc.scan(t)
-    typical = float(np.median([sc.cost(s, t) for s in panel.symbols if panel.member[s].iloc[t]]))
+    typical = sc.typical_cost(t)
     out = []
     for name in sc.fired:
         e = sc.evidence(name, t, typical)
@@ -162,7 +162,7 @@ def build(f: Fetcher | None = None, say=print) -> dict:
 
     def company_section():
         r = equity.run(f, panel)
-        year = panel.close.ffill().iloc[-1] / panel.close.ffill().iloc[-248] - 1
+        year = panel.close.ffill().iloc[-1] / market.year_before(panel.close, panel.dates[-1]) - 1
         good = [x for x in r["companies"] if not x["flags"] and np.isfinite(x["rank"])][:10]
         bad = [x for x in r["companies"] if equity.severe(x)]
         out = [equity.assess(x, float(year[x["symbol"]]) if np.isfinite(year[x["symbol"]]) else None) for x in good + bad]

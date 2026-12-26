@@ -2,9 +2,9 @@
 
 Two questions: will the NIFTY 50 rise from the next open to the close 1, 5 or 20 sessions later; and will a NIFTY 200
 share beat the middle share over the next 20 sessions. Two models answer: a regularised logistic regression, and
-"similar days", which looks up the past days most like today. The combined forecast gives each model weight only for
-skill it has already shown on days it had not seen, and the rest goes to the historical rate. A model without skill
-therefore has no influence, and the forecast says so by equalling the historical rate.
+"similar days", which looks up the past days most like today. The combined forecast listens to a model only once its
+score on days it had not seen has reached the evidence bar (MIN_T). Until then it equals the historical rate. A lower
+score earns nothing: luck alone gives models without skill a score above zero much of the time (docs/FORECASTS.md).
 
 Everything is walk-forward: a model used on day t was fitted only on forecasts whose outcomes were known before t.
 """
@@ -54,9 +54,9 @@ def similar(train: np.ndarray, y: np.ndarray, now: np.ndarray, k: int = NEIGHBOU
 
 
 def weight(gain: np.ndarray, block: int) -> float:
-    """Influence earned from past unseen days: none for no skill, full at the evidence bar."""
+    """Influence earned from past unseen days: none below the evidence bar, full from there."""
     s = block_score(gain, block) if len(gain) >= 12 * block else float("nan")
-    return float(np.clip(s / MIN_T, 0, 1)) if np.isfinite(s) else 0.0
+    return float(s >= MIN_T)                    # a score that cannot be worked out is NaN and earns nothing
 
 
 # --- the index

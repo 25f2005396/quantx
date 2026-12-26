@@ -90,3 +90,41 @@ The audit gave the NIFTY 200 basket's 250-session return as +0.3%. That calculat
 - Both paper accounts were replayed from the start in a separate copy: same equity every day, no trades, and the same decisions in the same order. Some notes written on 22 December (36 of 11,187 log entries for the NIFTY 200, 9 of 2,685 for the NIFTY 50) would quote a slightly different index trend or volatility. The accounts were therefore left as they are, and their logs were not rewritten.
 
 The earlier data, research files and accounts are in `data/backup-2026-12-24-before-index-fix`.
+
+## A missing share price blanked the pattern results, 26 December 2026
+
+**Finding.** Eleven NIFTY 200 shares have no price for 23 December 2026 in the vendor's data. The typical trading cost was a plain median over all members, so one missing cost made it undefined. The summary results of all four setups then came out empty, and the daily report showed a score of 0.0 and a cost of "nan%".
+
+**Correction.** The dashboard and the daily report now share `Scanner.typical_cost`, which leaves out members with no price that day.
+
+**Effect.** For the five sessions before the gap, the cost is identical to before. On 23 December it is 0.29%, and the scores are momentum 0.6, breakout -2.4, reversal -0.2 and volume thrust -2.2, against the 3.2 needed. All four verdicts stay NO-TRADE. No trading rule, threshold, account or stored forecast changed. The missing prices themselves are not filled in, and the report of 24 December keeps its original text.
+
+## The newest price was never filled in, and a gap could stop a sale, 26 December 2026
+
+**Finding 1.** This corrects the entry above. NSE's file for 23 December 2026, already downloaded, held the prices the vendor lacked. `reconcile` filled gaps only between two vendor bars, so a gap on a share's newest day was skipped. It affected 21 shares, 11 of them NIFTY 200 members.
+
+**Correction 1.** Gaps are now filled up to NSE's latest session. After the vendor's last bar nothing shows whether a jump is a split or bonus, so a share that opens more than 5% from its last close is left without a price, and that is logged. The 21 shares opened within 1.1%.
+
+**Finding 2.** One missing price blanks a share's 20-day volume and volatility averages. If the paper desk then tried to sell that share, for any reason including a stop or the kill switch, the step failed with an error. No account was affected, because neither has held a share.
+
+**Correction 2.** The desk uses the last known averages from before the sale. When they are finite, the calculation is the same as before. An order for a share with no known average is refused and logged. On a day without a price the holding keeps its last price, and the sale waits for the next price.
+
+**Effect, measured in a separate copy with only the 21 prices added.** Every strategy verdict is the same. Active returns move by at most 0.02 points a year and t-statistics by at most 0.007. All four setups stay NO-TRADE. The stored prices, research, forecasts and accounts were not changed; the prices are filled in at the next `fetch`. No trading rule or limit changed.
+
+## Three pages measured "a year" three ways, 26 December 2026
+
+**Finding.** The dashboard compared an index with its close about 358 days earlier, Market overview and the share pages went back 252 sessions, and the company analysis panel went back 247. The NIFTY 50 was therefore shown as -3.2% on one page and -2.9% on another.
+
+**Correction.** All three use `market.year_before`: the last close on or before the same date a year earlier. If there is none within a week of that date, no figure is shown. Quotes now download two years of history, because one year does not always reach back that far.
+
+**Effect on Market overview, prices to 24 December 2026.**
+
+| Index | Year, before | Year, after |
+|---|---|---|
+| NIFTY 50 | -2.87% | -3.30% |
+| NIFTY 200 | -1.16% | -1.59% |
+| Bank Nifty | 5.91% | 6.41% |
+| NIFTY IT | -17.72% | -18.97% |
+| India VIX | 21.73% | 37.76% |
+
+The yearly figures of sectors and shares changed for the same reason, by up to 21.4 points for one share. These figures are shown only: no strategy, score, verdict, forecast or risk rule reads them, and no other field of the page changed. The two pages use different sources, so a small rounding difference can remain (India VIX is 37.70% from the dashboard's quote). Reports already stored keep the figures they were written with.

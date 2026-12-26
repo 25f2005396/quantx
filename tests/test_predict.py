@@ -68,7 +68,17 @@ def test_a_real_signal_earns_influence_and_noise_does_not():
     assert top["Logistic"]["trusted"] and d["w1"].iloc[-1] > 0.4 and top["Combined"]["brier"] < top["Combined"]["base_brier"]
     noise = [forecast.walk(F, pd.Series(np.where(np.random.default_rng(s).random(1500) < 0.5, 0.01, -0.01), D), 1) for s in range(6)]
     assert not any(r["trusted"] for d in noise for r in forecast.grade(d, 1))
-    assert np.mean([(d["w1"].iloc[-1] + d["w2"].iloc[-1]) for d in noise]) < 0.25
+    assert not any(d[["w1", "w2"]].to_numpy()[np.isfinite(d["Combined"])].any() for d in noise)
+
+
+def test_influence_starts_at_the_evidence_bar():
+    """A lucky run is not enough: below the bar a model has no say at all."""
+    g = np.random.default_rng(0).normal(0, 1, 1000)
+    scores = [forecast.block_score(g + k, 5) for k in np.linspace(0, 0.3, 40)]
+    given = [forecast.weight(g + k, 5) for k in np.linspace(0, 0.3, 40)]
+    assert any(1 < s < MIN_T for s in scores) and any(s > MIN_T for s in scores)
+    assert given == [float(s >= MIN_T) for s in scores]
+    assert forecast.weight(g[:59] + 9, 5) == 0 and forecast.weight(np.zeros(1000), 5) == 0       # too few days; no score
 
 
 def test_share_forecasts_ignore_the_future(monkeypatch):

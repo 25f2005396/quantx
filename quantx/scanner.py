@@ -111,6 +111,10 @@ class Scanner:
     def cost(self, s: str, t: int) -> float:
         return DELIVERY.round_trip(TICKET, self.adv[s].iloc[t], self.vol[s].iloc[t])
 
+    def typical_cost(self, t: int) -> float:
+        """Median round-trip cost of the members. One without a price that day has no cost, and is left out."""
+        return float(np.nanmedian([self.cost(s, t) for s in self.p.symbols if self.p.member[s].iloc[t]]))
+
     def scan(self, t: int = -1) -> list[dict]:
         t = range(len(self.p.dates))[t]
         out = []
